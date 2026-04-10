@@ -10,6 +10,7 @@ import {
   RotateCcw,
   FastForward,
   Zap,
+  Link as LinkIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatTime } from '@/lib/utils'
@@ -44,6 +45,10 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
   const [seekPreviewTime, setSeekPreviewTime] = useState<number | null>(null)
   const [hoverProgressPos, setHoverProgressPos] = useState<number | null>(null)
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
+
+  // URL input state
+  const [urlInput, setUrlInput] = useState('')
+  const [urlError, setUrlError] = useState('')
 
   const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const speedMenuTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -126,6 +131,32 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
     setIsDragging(false)
     const file = e.dataTransfer.files[0]
     if (file) handleFileSelect(file)
+  }
+
+  // Handle URL input
+  const handleUrlSubmit = useCallback(() => {
+    const url = urlInput.trim()
+    if (!url) {
+      setUrlError('请输入视频 URL')
+      return
+    }
+    if (!/^https?:\/\/.+/i.test(url)) {
+      setUrlError('请输入有效的 HTTP/HTTPS 链接')
+      return
+    }
+    setUrlError('')
+    setVideoSrc(url)
+    setFileName(url.split('/').pop() || url)
+    setIsPlaying(false)
+    setCurrentTime(0)
+    setBuffered(0)
+    setUrlInput('')
+  }, [urlInput])
+
+  const handleUrlKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleUrlSubmit()
+    }
   }
 
   // Play/Pause
@@ -302,7 +333,10 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
 
   useEffect(() => {
     return () => {
-      if (videoSrc) URL.revokeObjectURL(videoSrc)
+      // Only revoke blob URLs (local files), not online URLs
+      if (videoSrc && videoSrc.startsWith('blob:')) {
+        URL.revokeObjectURL(videoSrc)
+      }
     }
   }, [videoSrc])
 
@@ -330,7 +364,7 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
         onDrop={handleDrop}
       >
         <div
-          className={`relative border-2 border-dashed rounded-2xl p-16 text-center transition-all duration-300 ${
+          className={`relative border-2 border-dashed rounded-2xl p-10 text-center transition-all duration-300 ${
             isDragging
               ? 'border-primary bg-primary/10 drop-zone-active scale-105'
               : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-card/50'
@@ -349,7 +383,7 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
             </div>
             <div className="space-y-2">
               <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-primary-glow bg-clip-text text-transparent">
-                选择或拖拽视频文件
+                选择视频文件
               </h2>
               <p className="text-muted-foreground">支持 MP4、WebM、OGG 格式</p>
             </div>
@@ -360,13 +394,55 @@ export default function VideoPlayer({ className }: VideoPlayerProps) {
               className="gap-2"
             >
               <Upload className="w-4 h-4" />
-              选择视频文件
+              选择本地文件
             </Button>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span className="px-3 py-1 rounded-full bg-secondary">MP4</span>
               <span className="px-3 py-1 rounded-full bg-secondary">WebM</span>
               <span className="px-3 py-1 rounded-full bg-secondary">OGG</span>
             </div>
+          </div>
+
+          {/* Divider */}
+          <div className="flex items-center gap-4 my-8">
+            <div className="flex-1 h-px bg-border" />
+            <span className="text-sm text-muted-foreground">或通过 URL 播放在线视频</span>
+            <div className="flex-1 h-px bg-border" />
+          </div>
+
+          {/* URL Input */}
+          <div className="max-w-2xl mx-auto w-full">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value)
+                    setUrlError('')
+                  }}
+                  onKeyDown={handleUrlKeyDown}
+                  placeholder="粘贴视频链接 (MP4/WebM/OGG)，按 Enter 播放"
+                  className="w-full pl-10 pr-4 py-3 rounded-lg border border-border bg-background text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+                />
+              </div>
+              <Button
+                onClick={handleUrlSubmit}
+                variant="default"
+                size="lg"
+                className="gap-2 whitespace-nowrap"
+              >
+                <Play className="w-4 h-4" />
+                播放
+              </Button>
+            </div>
+            {urlError && (
+              <p className="mt-2 text-xs text-red-400 text-left">{urlError}</p>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground text-left">
+              示例：从网站控制台获取的 thefile2 或 thefile1 值直接粘贴即可
+            </p>
           </div>
         </div>
       </div>

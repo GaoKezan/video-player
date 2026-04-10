@@ -9,7 +9,7 @@ function App() {
           本地视频播放器
         </h1>
         <p className="text-muted-foreground text-lg">
-          支持 MP4、WebM、OGG 格式 · 流畅播放体验
+          支持本地文件 (MP4/WebM/OGG) 和在线视频 URL 播放
         </p>
       </header>
 
